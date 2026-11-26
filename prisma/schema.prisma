@@ -1,0 +1,409 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  FACULTY
+  STUDENT
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum AcademicStanding {
+  GOOD_STANDING
+  DEANS_LIST
+  PROBATION
+  GRADUATED
+  LEAVE_OF_ABSENCE
+}
+
+enum SemesterStatus {
+  PLANNING
+  REGISTRATION_OPEN
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum RoomType {
+  LECTURE_HALL
+  CLASSROOM
+  LAB
+  SEMINAR
+  AUDITORIUM
+}
+
+enum DayOfWeek {
+  MON
+  TUE
+  WED
+  THU
+  FRI
+  SAT
+}
+
+enum EnrollmentStatus {
+  ENROLLED
+  DROPPED
+  COMPLETED
+  WITHDRAWN
+}
+
+enum AssessmentCategory {
+  EXAM
+  ASSIGNMENT
+  PROJECT
+  QUIZ
+  LAB
+  PARTICIPATION
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum InvoiceItemType {
+  TUITION
+  FEE
+  SCHOLARSHIP
+  ADJUSTMENT
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  CREDIT_CARD
+  CHECK
+  SCHOLARSHIP_DISBURSEMENT
+  CASH
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         Role
+  status       UserStatus @default(ACTIVE)
+  phone        String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  studentProfile      StudentProfile?
+  facultyProfile      FacultyProfile?
+  recordedAttendances AttendanceRecord[] @relation("AttendanceMarker")
+  recordedPayments    Payment[]          @relation("PaymentRecorder")
+}
+
+model Department {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String   @unique
+  building    String
+  officeRoom  String
+  budget      Float    @default(0)
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  faculty  FacultyProfile[]
+  students StudentProfile[]
+  courses  Course[]
+}
+
+model FacultyProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  employeeNumber String   @unique
+  departmentId   String
+  title          String
+  officeLocation String
+  officeHours    String?
+  specialization String?
+  hireDate       DateTime @default(now())
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department      Department       @relation(fields: [departmentId], references: [id])
+  sections        CourseSection[]
+  advisedStudents StudentProfile[] @relation("StudentAdvisor")
+
+  @@index([departmentId])
+}
+
+model StudentProfile {
+  id                String           @id @default(cuid())
+  userId            String           @unique
+  studentNumber     String           @unique
+  departmentId      String
+  advisorId         String?
+  program           String
+  admissionYear     Int
+  expectedGradYear  Int
+  standing          AcademicStanding @default(GOOD_STANDING)
+  maxCreditsPerTerm Int              @default(18)
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department        Department         @relation(fields: [departmentId], references: [id])
+  advisor           FacultyProfile?    @relation("StudentAdvisor", fields: [advisorId], references: [id], onDelete: SetNull)
+  enrollments       Enrollment[]
+  invoices          Invoice[]
+  attendanceRecords AttendanceRecord[]
+
+  @@index([departmentId])
+  @@index([advisorId])
+}
+
+model Semester {
+  id               String         @id @default(cuid())
+  code             String         @unique
+  name             String
+  startDate        DateTime
+  endDate          DateTime
+  addDropDeadline  DateTime
+  tuitionPerCredit Float          @default(450)
+  mandatoryFees    Float          @default(320)
+  status           SemesterStatus @default(PLANNING)
+  isCurrent        Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+
+  sections CourseSection[]
+  invoices Invoice[]
+}
+
+model Room {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  building     String
+  roomNumber   String
+  capacity     Int
+  roomType     RoomType @default(CLASSROOM)
+  hasProjector Boolean  @default(true)
+  isAccessible Boolean  @default(true)
+
+  scheduleSlots ScheduleSlot[]
+}
+
+model Course {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  title        String
+  description  String
+  credits      Int
+  level        Int      @default(100)
+  departmentId String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  department    Department           @relation(fields: [departmentId], references: [id])
+  prerequisites CoursePrerequisite[] @relation("CourseRequires")
+  requiredFor   CoursePrerequisite[] @relation("CourseRequiredBy")
+  sections      CourseSection[]
+
+  @@index([departmentId])
+}
+
+model CoursePrerequisite {
+  id             String @id @default(cuid())
+  courseId       String
+  prerequisiteId String
+  minGrade       String @default("D")
+
+  course       Course @relation("CourseRequires", fields: [courseId], references: [id], onDelete: Cascade)
+  prerequisite Course @relation("CourseRequiredBy", fields: [prerequisiteId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, prerequisiteId])
+}
+
+model CourseSection {
+  id              String  @id @default(cuid())
+  courseId        String
+  semesterId      String
+  sectionCode     String
+  instructorId    String
+  capacity        Int
+  syllabusSummary String?
+
+  course        Course          @relation(fields: [courseId], references: [id])
+  semester      Semester        @relation(fields: [semesterId], references: [id])
+  instructor    FacultyProfile  @relation(fields: [instructorId], references: [id])
+  schedules     ScheduleSlot[]
+  enrollments   Enrollment[]
+  assessments   Assessment[]
+  classSessions ClassSession[]
+
+  @@unique([courseId, semesterId, sectionCode])
+  @@index([semesterId])
+  @@index([instructorId])
+}
+
+model ScheduleSlot {
+  id           String    @id @default(cuid())
+  sectionId    String
+  roomId       String
+  dayOfWeek    DayOfWeek
+  startMinutes Int
+  endMinutes   Int
+
+  section CourseSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  room    Room          @relation(fields: [roomId], references: [id])
+
+  @@index([sectionId, dayOfWeek])
+  @@index([roomId, dayOfWeek])
+}
+
+model Enrollment {
+  id           String           @id @default(cuid())
+  studentId    String
+  sectionId    String
+  status       EnrollmentStatus @default(ENROLLED)
+  enrolledAt   DateTime         @default(now())
+  droppedAt    DateTime?
+  numericScore Float?
+  letterGrade  String?
+  gradePoints  Float?
+  gradedAt     DateTime?
+
+  student          StudentProfile    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  section          CourseSection     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  assessmentGrades AssessmentGrade[]
+
+  @@unique([studentId, sectionId])
+  @@index([sectionId, status])
+  @@index([studentId, status])
+}
+
+model Assessment {
+  id        String             @id @default(cuid())
+  sectionId String
+  title     String
+  category  AssessmentCategory @default(ASSIGNMENT)
+  weight    Float
+  maxScore  Float              @default(100)
+  dueDate   DateTime?
+
+  section CourseSection     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  grades  AssessmentGrade[]
+
+  @@index([sectionId])
+}
+
+model AssessmentGrade {
+  id           String   @id @default(cuid())
+  enrollmentId String
+  assessmentId String
+  score        Float
+  feedback     String?
+  gradedAt     DateTime @default(now())
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, assessmentId])
+}
+
+model ClassSession {
+  id          String   @id @default(cuid())
+  sectionId   String
+  sessionDate DateTime
+  topic       String?
+  notes       String?
+
+  section CourseSection      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  records AttendanceRecord[]
+
+  @@unique([sectionId, sessionDate])
+  @@index([sectionId])
+}
+
+model AttendanceRecord {
+  id         String           @id @default(cuid())
+  sessionId  String
+  studentId  String
+  status     AttendanceStatus
+  remarks    String?
+  markedById String
+  markedAt   DateTime         @default(now())
+
+  session  ClassSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student  StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  markedBy User           @relation("AttendanceMarker", fields: [markedById], references: [id])
+
+  @@unique([sessionId, studentId])
+  @@index([studentId])
+}
+
+model Invoice {
+  id            String        @id @default(cuid())
+  invoiceNumber String        @unique
+  studentId     String
+  semesterId    String
+  status        InvoiceStatus @default(ISSUED)
+  issueDate     DateTime      @default(now())
+  dueDate       DateTime
+  subtotal      Float         @default(0)
+  discountTotal Float         @default(0)
+  totalAmount   Float         @default(0)
+  amountPaid    Float         @default(0)
+  balanceDue    Float         @default(0)
+  notes         String?
+
+  student  StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  semester Semester       @relation(fields: [semesterId], references: [id])
+  items    InvoiceItem[]
+  payments Payment[]
+
+  @@unique([studentId, semesterId])
+  @@index([semesterId])
+  @@index([status])
+}
+
+model InvoiceItem {
+  id          String          @id @default(cuid())
+  invoiceId   String
+  type        InvoiceItemType
+  description String
+  quantity    Float           @default(1)
+  unitPrice   Float
+  amount      Float
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  receiptNumber String        @unique
+  invoiceId     String
+  amount        Float
+  method        PaymentMethod
+  reference     String?
+  paidAt        DateTime      @default(now())
+  recordedById  String
+
+  invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  recordedBy User    @relation("PaymentRecorder", fields: [recordedById], references: [id])
+
+  @@index([invoiceId])
+}

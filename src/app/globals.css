@@ -1,0 +1,71 @@
+:root {
+  --surface-canvas: #f6f7f9;
+  --surface-sidebar: #eef1f5;
+  --surface-panel: #ffffff;
+  --border-subtle: #dce1e8;
+  --ink-primary: #141c28;
+  --ink-secondary: #4a5568;
+  --accent-oxford: #1b365d;
+  --accent-crimson: #8c2d38;
+}
+
+html,
+body {
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+  caret-color: var(--accent-oxford);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: #dbe4f0;
+  color: #141c28;
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono-code {
+  font-family: var(--font-ibm-plex-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Official Transcript & Report Print Mode */
+@media print {
+  @page {
+    margin: 0.6in;
+    size: letter portrait;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print,
+  header,
+  nav,
+  .mantine-AppShell-header,
+  .mantine-AppShell-navbar {
+    display: none !important;
+  }
+
+  .mantine-AppShell-main {
+    padding: 0 !important;
+    margin: 0 !important;
+    min-height: auto !important;
+  }
+
+  .print-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}

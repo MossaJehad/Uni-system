@@ -1,0 +1,12 @@
+{
+  "id": "mantine",
+  "name": "Mantine",
+  "framework": "react",
+  "packages": [
+    "@mantine/core",
+    "@mantine/hooks",
+    "@mantine/notifications",
+    "@tabler/icons-react"
+  ],
+  "rationale": "Enterprise-grade React component system with 100+ accessible primitives, AppShell, dense tables, forms, drawers, notifications, CSS variable theming, and official Tabler icons — ideal for a multi-role university management portal."
+}
