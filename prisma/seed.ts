@@ -1,22 +1,19 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { buildPgPoolConfig } from "../src/lib/db-url";
 import { hashPassword } from "../src/lib/auth/password";
 import { computeGpa, determineAcademicStanding, scoreToGrade } from "../src/lib/domain/grading";
 import { computeInvoiceTotals, roundCents } from "../src/lib/domain/billing";
 
-const connectionString =
-  process.env.DATABASE_URL ??
-  process.env.POSTGRES_PRISMA_URL ??
-  process.env.POSTGRES_URL;
-
-if (!connectionString) {
+const poolConfig = buildPgPoolConfig();
+if (!poolConfig.connectionString) {
   throw new Error(
     "Missing DATABASE_URL (or POSTGRES_PRISMA_URL / POSTGRES_URL) environment variable."
   );
 }
 
-const adapter = new PrismaPg({ connectionString });
+const adapter = new PrismaPg(poolConfig);
 const prisma = new PrismaClient({ adapter });
 
 async function main() {

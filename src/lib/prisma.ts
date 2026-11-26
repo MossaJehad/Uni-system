@@ -1,19 +1,13 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { buildPgPoolConfig } from "./db-url";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
 function createPrismaClient(): PrismaClient {
-  const connectionString =
-    process.env.DATABASE_URL ??
-    process.env.POSTGRES_PRISMA_URL ??
-    process.env.POSTGRES_URL;
-
-  const adapter = new PrismaPg({
-    connectionString,
-  });
+  const adapter = new PrismaPg(buildPgPoolConfig());
   return new PrismaClient({ adapter });
 }
 
